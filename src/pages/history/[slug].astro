@@ -1,0 +1,116 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import { getCollection, type CollectionEntry } from 'astro:content';
+
+export async function getStaticPaths() {
+  const kuakuaEntries = await getCollection('kuakua');
+  return kuakuaEntries.map((entry: CollectionEntry<'kuakua'>) => ({
+    params: { slug: entry.id.replace('.md', '') },
+    props: { entry }
+  }));
+}
+
+interface Props {
+  entry: CollectionEntry<'kuakua'>;
+}
+
+const { entry } = Astro.props as Props;
+
+const content = await entry.render();
+const rawContent = content.remarkPluginFrontmatter as any;
+const lines = rawContent?.raw?.split('\n') || [];
+const sentences = lines
+  .filter((line: string) => line.trim().startsWith('-'))
+  .map((line: string) => line.replace(/^-\s*/, '').trim());
+
+const dateStr = entry.id.replace('.md', '');
+const [year, month, day] = dateStr.split('-');
+const formattedDate = `${year}年${parseInt(month)}月${parseInt(day)}日`;
+---
+
+<Layout title={formattedDate}>
+  <main class="main">
+    <header class="header">
+      <a href="/history" class="back-link">← 返回历史</a>
+      <h1 class="title">{formattedDate}</h1>
+    </header>
+    <div class="container">
+      <ul class="sentence-list">
+        {sentences.map((sentence: string, index: number) => (
+          <li class="sentence-item" style={`animation-delay: ${index * 0.1}s`}>
+            <span class="bullet">✦</span>
+            <span class="text">{sentence}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  </main>
+</Layout>
+
+<style>
+  .main {
+    min-height: 100vh;
+    padding: 40px 0;
+  }
+
+  .header {
+    text-align: center;
+    margin-bottom: 60px;
+    padding: 0 20px;
+  }
+
+  .back-link {
+    display: inline-block;
+    font-size: 0.9rem;
+    color: var(--text-secondary);
+    margin-bottom: 20px;
+    transition: color 0.3s ease;
+  }
+
+  .back-link:hover {
+    color: var(--accent-color);
+  }
+
+  .title {
+    font-size: 2rem;
+    font-weight: 700;
+  }
+
+  .sentence-list {
+    list-style: none;
+  }
+
+  .sentence-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 16px;
+    padding: 24px;
+    margin-bottom: 16px;
+    background: var(--card-bg);
+    border-radius: 12px;
+    box-shadow: var(--shadow);
+    animation: fadeIn 0.6s ease forwards;
+    opacity: 0;
+  }
+
+  .bullet {
+    color: var(--accent-color);
+    font-size: 1.2rem;
+    flex-shrink: 0;
+  }
+
+  .text {
+    font-size: 1.1rem;
+    line-height: 1.8;
+  }
+
+  @media (max-width: 600px) {
+    .sentence-item {
+      padding: 16px;
+    }
+
+    .text {
+      font-size: 1rem;
+    }
+  }
+</style>

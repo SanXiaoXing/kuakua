@@ -1,0 +1,76 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import Timeline from '../../components/Timeline.astro';
+import { getCollection } from 'astro:content';
+
+const kuakuaEntries = await getCollection('kuakua');
+
+const entries = await Promise.all(
+  kuakuaEntries
+    .sort((a, b) => b.id.localeCompare(a.id))
+    .map(async (entry) => {
+      const content = await entry.render();
+      const rawContent = content.remarkPluginFrontmatter as any;
+      const lines = rawContent?.raw?.split('\n') || [];
+      const sentences = lines
+        .filter((line: string) => line.trim().startsWith('-'))
+        .map((line: string) => line.replace(/^-\s*/, '').trim());
+      
+      const dateStr = entry.id.replace('.md', '');
+      const date = new Date(dateStr);
+      const formattedDate = date.toLocaleDateString('zh-CN', {
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric'
+      });
+
+      return {
+        id: entry.id,
+        date: formattedDate,
+        preview: sentences[0] || ''
+      };
+    })
+);
+---
+
+<Layout title="历史夸夸">
+  <main class="main">
+    <header class="header">
+      <a href="/" class="back-link">← 返回首页</a>
+      <h1 class="title">历史夸夸</h1>
+    </header>
+    <div class="container">
+      <Timeline entries={entries} />
+    </div>
+  </main>
+</Layout>
+
+<style>
+  .main {
+    min-height: 100vh;
+    padding: 40px 0;
+  }
+
+  .header {
+    text-align: center;
+    margin-bottom: 40px;
+    padding: 0 20px;
+  }
+
+  .back-link {
+    display: inline-block;
+    font-size: 0.9rem;
+    color: var(--text-secondary);
+    margin-bottom: 20px;
+    transition: color 0.3s ease;
+  }
+
+  .back-link:hover {
+    color: var(--accent-color);
+  }
+
+  .title {
+    font-size: 2rem;
+    font-weight: 700;
+  }
+</style>

@@ -1,0 +1,125 @@
+---
+import Layout from '../layouts/Layout.astro';
+import KuakuaCard from '../components/KuakuaCard.astro';
+import TransitionOverlay from '../components/TransitionOverlay.astro';
+import { getCollection } from 'astro:content';
+
+const kuakuaEntries = await getCollection('kuakua');
+
+const today = new Date().toISOString().split('T')[0];
+const todayEntry = kuakuaEntries.find(entry => entry.id.startsWith(today));
+
+let sentences: string[] = [];
+let displayDate = today;
+
+if (todayEntry) {
+  const content = await todayEntry.render();
+  const rawContent = content.remarkPluginFrontmatter as any;
+  const lines = rawContent?.raw?.split('\n') || [];
+  sentences = lines
+    .filter((line: string) => line.trim().startsWith('-'))
+    .map((line: string) => line.replace(/^-\s*/, '').trim());
+}
+
+if (sentences.length === 0) {
+  const latestEntry = kuakuaEntries.sort((a, b) => b.id.localeCompare(a.id))[0];
+  if (latestEntry) {
+    const content = await latestEntry.render();
+    const rawContent = content.remarkPluginFrontmatter as any;
+    const lines = rawContent?.raw?.split('\n') || [];
+    sentences = lines
+      .filter((line: string) => line.trim().startsWith('-'))
+      .map((line: string) => line.replace(/^-\s*/, '').trim());
+    displayDate = latestEntry.id.replace('.md', '');
+  }
+}
+
+const initialSentence = sentences[Math.floor(Math.random() * sentences.length)] || '今天也要开心呀！';
+
+const formatDate = (dateStr: string) => {
+  const date = new Date(dateStr);
+  return date.toLocaleDateString('zh-CN', {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric'
+  });
+};
+---
+
+<Layout title="每日夸夸">
+  <main class="main">
+    <KuakuaCard sentence={initialSentence} date={formatDate(displayDate)} />
+    <TransitionOverlay />
+    <nav class="nav">
+      <a href="/history" class="history-link">历史夸夸 →</a>
+    </nav>
+  </main>
+</Layout>
+
+<script define:vars={{ sentences }}>
+  const sentenceText = document.getElementById('sentence-text');
+  const switchBtn = document.getElementById('switch-btn');
+  const overlay = document.getElementById('overlay');
+  const sentence = document.getElementById('sentence');
+  
+  let currentIndex = 0;
+  const allSentences = sentences;
+
+  function getRandomSentence() {
+    if (allSentences.length <= 1) return allSentences[0] || '今天也要开心呀！';
+    let newIndex;
+    do {
+      newIndex = Math.floor(Math.random() * allSentences.length);
+    } while (newIndex === currentIndex);
+    currentIndex = newIndex;
+    return allSentences[currentIndex];
+  }
+
+  function animateSwitch() {
+    if (!overlay || !sentence || !sentenceText) return;
+    
+    overlay.classList.remove('collapse');
+    overlay.classList.add('active');
+    
+    setTimeout(() => {
+      sentenceText.textContent = getRandomSentence();
+      overlay.classList.remove('active');
+      overlay.classList.add('collapse');
+    }, 500);
+  }
+
+  switchBtn?.addEventListener('click', animateSwitch);
+</script>
+
+<style>
+  .main {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    position: relative;
+  }
+
+  .nav {
+    position: fixed;
+    bottom: 40px;
+    right: 40px;
+  }
+
+  .history-link {
+    font-size: 0.9rem;
+    color: var(--text-secondary);
+    transition: color 0.3s ease;
+  }
+
+  .history-link:hover {
+    color: var(--accent-color);
+  }
+
+  @media (max-width: 600px) {
+    .nav {
+      bottom: 20px;
+      right: 20px;
+    }
+  }
+</style>

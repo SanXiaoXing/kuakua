@@ -1,0 +1,80 @@
+---
+interface Props {
+  entries: Array<{
+    id: string;
+    date: string;
+    preview: string;
+  }>;
+}
+
+const { entries } = Astro.props;
+---
+
+<div class="timeline">
+  {entries.map((entry, index) => (
+    <a href={`/history/${entry.id.replace('.md', '')}`} class="timeline-item" style={`animation-delay: ${index * 0.1}s`}>
+      <div class="timeline-dot"></div>
+      <div class="timeline-content">
+        <div class="timeline-date">{entry.date}</div>
+        <div class="timeline-preview">{entry.preview}</div>
+      </div>
+    </a>
+  ))}
+</div>
+
+<style>
+  .timeline {
+    padding: 40px 0;
+  }
+
+  .timeline-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 20px;
+    padding: 20px;
+    margin-bottom: 20px;
+    background: var(--card-bg);
+    border-radius: 12px;
+    box-shadow: var(--shadow);
+    transition: transform 0.3s ease, box-shadow 0.3s ease;
+    animation: fadeIn 0.6s ease forwards;
+    opacity: 0;
+  }
+
+  .timeline-item:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.12);
+  }
+
+  .timeline-dot {
+    width: 12px;
+    height: 12px;
+    background: var(--accent-color);
+    border-radius: 50%;
+    margin-top: 8px;
+    flex-shrink: 0;
+  }
+
+  .timeline-content {
+    flex: 1;
+  }
+
+  .timeline-date {
+    font-size: 1.1rem;
+    font-weight: 600;
+    margin-bottom: 8px;
+    color: var(--text-color);
+  }
+
+  .timeline-preview {
+    font-size: 0.9rem;
+    color: var(--text-secondary);
+    line-height: 1.6;
+  }
+
+  @media (max-width: 600px) {
+    .timeline-item {
+      padding: 16px;
+    }
+  }
+</style>
