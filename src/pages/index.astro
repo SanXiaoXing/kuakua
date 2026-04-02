@@ -1,36 +1,38 @@
 ---
 import Layout from '../layouts/Layout.astro';
-import KuakuaCard from '../components/KuakuaCard.astro';
-import TransitionOverlay from '../components/TransitionOverlay.astro';
 import { getCollection } from 'astro:content';
 
 const kuakuaEntries = await getCollection('kuakua');
 
-const today = new Date().toISOString().split('T')[0];
-const todayEntry = kuakuaEntries.find(entry => entry.id.startsWith(today));
+const now = new Date();
+const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+
+const todayEntry = kuakuaEntries.find(entry => {
+  const entryDate = entry.id.replace(/\.md$/, '');
+  return entryDate === today;
+});
 
 let sentences: string[] = [];
 let displayDate = today;
 
-if (todayEntry) {
-  const content = await todayEntry.render();
-  const rawContent = content.remarkPluginFrontmatter as any;
-  const lines = rawContent?.raw?.split('\n') || [];
-  sentences = lines
+function parseSentences(body: string): string[] {
+  return body
+    .split('\n')
     .filter((line: string) => line.trim().startsWith('-'))
-    .map((line: string) => line.replace(/^-\s*/, '').trim());
+    .map((line: string) => line.replace(/^-\s*/, '').trim())
+    .filter((line: string) => line.length > 0);
+}
+
+if (todayEntry) {
+  sentences = parseSentences(todayEntry.body);
 }
 
 if (sentences.length === 0) {
-  const latestEntry = kuakuaEntries.sort((a, b) => b.id.localeCompare(a.id))[0];
+  const sortedEntries = [...kuakuaEntries].sort((a, b) => b.id.localeCompare(a.id));
+  const latestEntry = sortedEntries[0];
   if (latestEntry) {
-    const content = await latestEntry.render();
-    const rawContent = content.remarkPluginFrontmatter as any;
-    const lines = rawContent?.raw?.split('\n') || [];
-    sentences = lines
-      .filter((line: string) => line.trim().startsWith('-'))
-      .map((line: string) => line.replace(/^-\s*/, '').trim());
-    displayDate = latestEntry.id.replace('.md', '');
+    sentences = parseSentences(latestEntry.body);
+    displayDate = latestEntry.id.replace(/\.md$/, '');
   }
 }
 
@@ -41,85 +43,738 @@ const formatDate = (dateStr: string) => {
   return date.toLocaleDateString('zh-CN', {
     year: 'numeric',
     month: 'long',
-    day: 'numeric'
+    day: 'numeric',
+    weekday: 'long'
   });
 };
+
+const formatShortDate = (dateStr: string) => {
+  const date = new Date(dateStr);
+  return {
+    month: date.toLocaleDateString('zh-CN', { month: 'short' }),
+    day: date.getDate(),
+    weekday: date.toLocaleDateString('zh-CN', { weekday: 'short' })
+  };
+};
+
+const isToday = displayDate === today;
+const shortDate = formatShortDate(displayDate);
 ---
 
 <Layout title="每日夸夸">
-  <main class="main">
-    <KuakuaCard sentence={initialSentence} date={formatDate(displayDate)} />
-    <TransitionOverlay />
-    <nav class="nav">
-      <a href="/history" class="history-link">历史夸夸 →</a>
+  <main class="canvas" id="canvas">
+    <!-- 艺术背景 -->
+    <div class="art-bg">
+      <div class="mesh-gradient"></div>
+      <div class="noise-overlay"></div>
+      <div class="floating-shapes">
+        <div class="shape shape-1"></div>
+        <div class="shape shape-2"></div>
+      </div>
+    </div>
+
+    <!-- 日期标签 - 右上角 -->
+    <aside class="date-corner">
+      <div class="date-card">
+        <span class="date-month">{shortDate.month}</span>
+        <span class="date-day">{shortDate.day}</span>
+        <span class="date-weekday">{shortDate.weekday}</span>
+      </div>
+    </aside>
+
+    <!-- 主内容 -->
+    <div class="content">
+      <!-- 大标题区域 -->
+      <header class="hero-header">
+        <h1 class="main-title">
+          <span class="title-line">
+            <span class="title-text">{isToday ? '今日' : '往日'}</span>
+            <span class="title-accent">夸夸</span>
+          </span>
+        </h1>
+        <div class="title-underline"></div>
+        <p class="subtitle">每天一句温暖的话，治愈你的心</p>
+      </header>
+
+      <!-- 核心文字区域 -->
+      <article class="quote-section">
+        <div class="quote-container">
+          <div class="quote-mark open">"</div>
+          <blockquote class="quote-text" id="quote-text">
+            {initialSentence}
+          </blockquote>
+          <div class="quote-mark close">"</div>
+        </div>
+      </article>
+
+      <!-- 操作区 -->
+      <footer class="action-area">
+        <button class="refresh-btn" id="refresh-btn" type="button">
+          <span class="btn-content">
+            <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 12a9 9 0 11-6.219-8.56"/>
+              <polyline points="21 3 21 9 15 9"/>
+            </svg>
+            <span class="btn-label">换一句</span>
+          </span>
+          <span class="btn-glow"></span>
+        </button>
+        
+        <div class="progress-indicator">
+          <span class="current" id="current-num">1</span>
+          <span class="divider">/</span>
+          <span class="total">{sentences.length}</span>
+        </div>
+      </footer>
+    </div>
+
+    <!-- 导航 -->
+    <nav class="nav-float">
+      <a href="/history" class="nav-link">
+        <span class="nav-text">历史记录</span>
+        <svg class="nav-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M5 12h14M12 5l7 7-7 7"/>
+        </svg>
+      </a>
     </nav>
   </main>
 </Layout>
 
 <script define:vars={{ sentences }}>
-  const sentenceText = document.getElementById('sentence-text');
-  const switchBtn = document.getElementById('switch-btn');
-  const overlay = document.getElementById('overlay');
-  const sentence = document.getElementById('sentence');
+  const quoteText = document.getElementById('quote-text');
+  const refreshBtn = document.getElementById('refresh-btn');
+  const currentNum = document.getElementById('current-num');
   
-  let currentIndex = 0;
-  const allSentences = sentences;
-
-  function getRandomSentence() {
-    if (allSentences.length <= 1) return allSentences[0] || '今天也要开心呀！';
-    let newIndex;
-    do {
-      newIndex = Math.floor(Math.random() * allSentences.length);
-    } while (newIndex === currentIndex);
-    currentIndex = newIndex;
-    return allSentences[currentIndex];
+  let currentIndex = Math.floor(Math.random() * (sentences.length || 1));
+  let isAnimating = false;
+  const allSentences = sentences.length > 0 ? sentences : ['今天也要开心呀！'];
+  
+  updateCounter();
+  
+  function updateCounter() {
+    if (currentNum) {
+      currentNum.textContent = String(currentIndex + 1);
+    }
   }
-
-  function animateSwitch() {
-    if (!overlay || !sentence || !sentenceText) return;
+  
+  function getNextIndex() {
+    if (allSentences.length <= 1) return 0;
+    let next;
+    do {
+      next = Math.floor(Math.random() * allSentences.length);
+    } while (next === currentIndex);
+    return next;
+  }
+  
+  function switchQuote() {
+    if (isAnimating || !quoteText) return;
+    isAnimating = true;
     
-    overlay.classList.remove('collapse');
-    overlay.classList.add('active');
+    const nextIndex = getNextIndex();
+    const nextQuote = allSentences[nextIndex];
+    
+    quoteText.classList.remove('animate-in');
+    quoteText.classList.add('animate-out');
     
     setTimeout(() => {
-      sentenceText.textContent = getRandomSentence();
-      overlay.classList.remove('active');
-      overlay.classList.add('collapse');
-    }, 500);
+      quoteText.textContent = nextQuote;
+      currentIndex = nextIndex;
+      updateCounter();
+      
+      quoteText.classList.remove('animate-out');
+      quoteText.classList.add('animate-in');
+      
+      setTimeout(() => {
+        isAnimating = false;
+      }, 600);
+    }, 400);
   }
-
-  switchBtn?.addEventListener('click', animateSwitch);
+  
+  refreshBtn?.addEventListener('click', switchQuote);
+  
+  document.addEventListener('keydown', (e) => {
+    if (e.code === 'Space' || e.code === 'ArrowRight') {
+      e.preventDefault();
+      switchQuote();
+    }
+  });
+  
+  let touchStartY = 0;
+  document.addEventListener('touchstart', (e) => {
+    touchStartY = e.changedTouches[0].screenY;
+  }, { passive: true });
+  
+  document.addEventListener('touchend', (e) => {
+    const diff = touchStartY - e.changedTouches[0].screenY;
+    if (Math.abs(diff) > 60) {
+      switchQuote();
+    }
+  }, { passive: true });
 </script>
 
 <style>
-  .main {
-    min-height: 100vh;
+  /* === 设计系统 === */
+  :root {
+    --font-display: 'Noto Serif SC', 'Source Han Serif SC', 'Georgia', serif;
+    --font-ui: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    
+    --color-bg: #faf8f5;
+    --color-text: #1a1a1a;
+    --color-text-muted: #7a7a7a;
+    --color-accent: #c9a87c;
+    --color-accent-deep: #9a7b4f;
+    --color-card: rgba(255, 255, 255, 0.85);
+    
+    --ease-smooth: cubic-bezier(0.4, 0, 0.2, 1);
+    --ease-bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  /* === 画布容器 === */
+  .canvas {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    background: var(--color-bg);
+  }
+
+  /* === 艺术背景 === */
+  .art-bg {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+  }
+
+  .mesh-gradient {
+    position: absolute;
+    inset: 0;
+    background: 
+      radial-gradient(ellipse 60% 40% at 70% 30%, rgba(201, 168, 124, 0.12) 0%, transparent 50%),
+      radial-gradient(ellipse 50% 50% at 30% 70%, rgba(166, 139, 91, 0.1) 0%, transparent 50%);
+    animation: meshMove 25s ease-in-out infinite;
+  }
+
+  @keyframes meshMove {
+    0%, 100% { transform: scale(1) translate(0, 0); }
+    50% { transform: scale(1.05) translate(10px, -10px); }
+  }
+
+  .noise-overlay {
+    position: absolute;
+    inset: 0;
+    opacity: 0.025;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E");
+  }
+
+  .floating-shapes {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  .shape {
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(80px);
+    opacity: 0.35;
+  }
+
+  .shape-1 {
+    width: 500px;
+    height: 500px;
+    background: linear-gradient(135deg, #e8d5b7 0%, #d4b896 100%);
+    top: -15%;
+    right: -10%;
+    animation: float1 30s ease-in-out infinite;
+  }
+
+  .shape-2 {
+    width: 400px;
+    height: 400px;
+    background: linear-gradient(135deg, #c9a87c 0%, #b8956a 100%);
+    bottom: -10%;
+    left: -10%;
+    animation: float2 35s ease-in-out infinite;
+  }
+
+  @keyframes float1 {
+    0%, 100% { transform: translate(0, 0) scale(1); }
+    50% { transform: translate(-40px, 50px) scale(1.1); }
+  }
+
+  @keyframes float2 {
+    0%, 100% { transform: translate(0, 0) scale(1); }
+    50% { transform: translate(50px, -40px) scale(1.05); }
+  }
+
+  /* === 日期角落 === */
+  .date-corner {
+    position: fixed;
+    top: 2rem;
+    right: 2rem;
+    z-index: 20;
+    opacity: 0;
+    animation: slideInRight 0.8s var(--ease-smooth) 0.3s forwards;
+  }
+
+  @keyframes slideInRight {
+    from {
+      opacity: 0;
+      transform: translateX(30px);
+    }
+    to {
+      opacity: 1;
+      transform: translateX(0);
+    }
+  }
+
+  .date-card {
     display: flex;
     flex-direction: column;
+    align-items: center;
+    padding: 1.25rem 1rem;
+    background: var(--color-card);
+    backdrop-filter: blur(12px);
+    border-radius: 16px;
+    border: 1px solid rgba(201, 168, 124, 0.15);
+    box-shadow: 
+      0 4px 20px rgba(0, 0, 0, 0.04),
+      0 0 0 1px rgba(255, 255, 255, 0.5) inset;
+    min-width: 80px;
+  }
+
+  .date-month {
+    font-family: var(--font-ui);
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--color-accent-deep);
+    margin-bottom: 0.25rem;
+  }
+
+  .date-day {
+    font-family: var(--font-display);
+    font-size: 2.25rem;
+    font-weight: 700;
+    line-height: 1;
+    color: var(--color-text);
+    margin-bottom: 0.25rem;
+  }
+
+  .date-weekday {
+    font-family: var(--font-ui);
+    font-size: 0.75rem;
+    color: var(--color-text-muted);
+    letter-spacing: 0.05em;
+  }
+
+  /* === 主内容 === */
+  .content {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
     justify-content: center;
+    width: 100%;
+    max-width: 720px;
+    padding: 2rem;
+    text-align: center;
+  }
+
+  /* === 大标题区域 === */
+  .hero-header {
+    margin-bottom: 3.5rem;
+    opacity: 0;
+    animation: fadeDown 0.8s var(--ease-smooth) 0.1s forwards;
+  }
+
+  @keyframes fadeDown {
+    from {
+      opacity: 0;
+      transform: translateY(-30px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  .main-title {
+    margin: 0 0 1rem 0;
+    line-height: 1.2;
+  }
+
+  .title-line {
+    display: flex;
+    align-items: baseline;
+    justify-content: center;
+    gap: 0.5rem;
+  }
+
+  .title-text {
+    font-family: var(--font-display);
+    font-size: clamp(2.5rem, 8vw, 4.5rem);
+    font-weight: 400;
+    color: var(--color-text);
+    letter-spacing: 0.08em;
+  }
+
+  .title-accent {
+    font-family: var(--font-display);
+    font-size: clamp(2.5rem, 8vw, 4.5rem);
+    font-weight: 700;
+    color: var(--color-accent-deep);
+    letter-spacing: 0.08em;
     position: relative;
   }
 
-  .nav {
-    position: fixed;
-    bottom: 40px;
-    right: 40px;
+  .title-accent::after {
+    content: '';
+    position: absolute;
+    bottom: 0.1em;
+    left: 0;
+    right: 0;
+    height: 0.15em;
+    background: linear-gradient(90deg, var(--color-accent) 0%, var(--color-accent-deep) 100%);
+    border-radius: 2px;
+    opacity: 0.6;
   }
 
-  .history-link {
+  .title-underline {
+    width: 60px;
+    height: 3px;
+    background: linear-gradient(90deg, transparent 0%, var(--color-accent) 50%, transparent 100%);
+    margin: 0 auto 1.25rem;
+    border-radius: 2px;
+  }
+
+  .subtitle {
+    font-family: var(--font-ui);
     font-size: 0.9rem;
-    color: var(--text-secondary);
-    transition: color 0.3s ease;
+    color: var(--color-text-muted);
+    letter-spacing: 0.15em;
+    margin: 0;
   }
 
-  .history-link:hover {
-    color: var(--accent-color);
+  /* === 引用区域 === */
+  .quote-section {
+    margin-bottom: 3rem;
+    opacity: 0;
+    animation: fadeUp 0.8s var(--ease-smooth) 0.3s forwards;
   }
 
-  @media (max-width: 600px) {
-    .nav {
-      bottom: 20px;
-      right: 20px;
+  @keyframes fadeUp {
+    from {
+      opacity: 0;
+      transform: translateY(30px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  .quote-container {
+    position: relative;
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+  }
+
+  .quote-mark {
+    font-family: 'Georgia', 'Times New Roman', serif;
+    font-size: 4rem;
+    line-height: 1;
+    color: var(--color-accent);
+    opacity: 0.4;
+    user-select: none;
+    transition: opacity 0.3s ease;
+  }
+
+  .quote-mark.open {
+    margin-top: -0.5rem;
+  }
+
+  .quote-mark.close {
+    align-self: flex-end;
+    margin-bottom: 0.5rem;
+  }
+
+  .quote-text {
+    font-family: var(--font-display);
+    font-size: clamp(1.5rem, 4vw, 2.2rem);
+    font-weight: 600;
+    line-height: 1.7;
+    color: var(--color-text);
+    letter-spacing: 0.02em;
+    max-width: 480px;
+    margin: 0;
+    padding: 0.5rem 0;
+  }
+
+  .quote-text.animate-out {
+    animation: textOut 0.4s var(--ease-smooth) forwards;
+  }
+
+  .quote-text.animate-in {
+    animation: textIn 0.6s var(--ease-smooth) forwards;
+  }
+
+  @keyframes textOut {
+    0% {
+      opacity: 1;
+      transform: translateY(0);
+      filter: blur(0);
+    }
+    100% {
+      opacity: 0;
+      transform: translateY(-15px);
+      filter: blur(6px);
+    }
+  }
+
+  @keyframes textIn {
+    0% {
+      opacity: 0;
+      transform: translateY(15px);
+      filter: blur(6px);
+    }
+    100% {
+      opacity: 1;
+      transform: translateY(0);
+      filter: blur(0);
+    }
+  }
+
+  /* === 操作区 === */
+  .action-area {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1.25rem;
+    opacity: 0;
+    animation: fadeUp 0.8s var(--ease-smooth) 0.5s forwards;
+  }
+
+  .refresh-btn {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0.875rem 2rem;
+    font-family: var(--font-ui);
+    font-size: 0.9rem;
+    font-weight: 500;
+    letter-spacing: 0.12em;
+    color: var(--color-text);
+    background: transparent;
+    border: 1.5px solid var(--color-text);
+    border-radius: 100px;
+    cursor: pointer;
+    overflow: hidden;
+    transition: all 0.4s var(--ease-smooth);
+  }
+
+  .refresh-btn:hover {
+    color: var(--color-bg);
+    border-color: var(--color-text);
+    transform: translateY(-2px);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
+  }
+
+  .refresh-btn:hover .btn-glow {
+    transform: scaleX(1);
+  }
+
+  .btn-content {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+  }
+
+  .btn-icon {
+    width: 16px;
+    height: 16px;
+    transition: transform 0.4s var(--ease-smooth);
+  }
+
+  .refresh-btn:hover .btn-icon {
+    transform: rotate(180deg);
+  }
+
+  .btn-label {
+    font-family: var(--font-display);
+  }
+
+  .btn-glow {
+    position: absolute;
+    inset: 0;
+    background: var(--color-text);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 0.4s var(--ease-smooth);
+    z-index: 0;
+  }
+
+  .progress-indicator {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-family: var(--font-ui);
+    font-size: 0.8rem;
+    color: var(--color-text-muted);
+    letter-spacing: 0.05em;
+  }
+
+  .current {
+    font-weight: 600;
+    color: var(--color-text);
+    font-size: 0.95rem;
+  }
+
+  .divider {
+    opacity: 0.5;
+  }
+
+  /* === 导航 === */
+  .nav-float {
+    position: fixed;
+    bottom: 2rem;
+    right: 2rem;
+    z-index: 10;
+    opacity: 0;
+    animation: fadeUp 0.8s var(--ease-smooth) 0.7s forwards;
+  }
+
+  .nav-link {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.7rem 1.1rem;
+    font-family: var(--font-ui);
+    font-size: 0.8rem;
+    color: var(--color-text-muted);
+    background: var(--color-card);
+    backdrop-filter: blur(10px);
+    border-radius: 100px;
+    border: 1px solid rgba(0, 0, 0, 0.04);
+    transition: all 0.3s var(--ease-smooth);
+    letter-spacing: 0.05em;
+  }
+
+  .nav-link:hover {
+    color: var(--color-text);
+    border-color: var(--color-accent);
+    transform: translateX(4px);
+  }
+
+  .nav-arrow {
+    width: 12px;
+    height: 12px;
+    transition: transform 0.3s var(--ease-smooth);
+  }
+
+  .nav-link:hover .nav-arrow {
+    transform: translateX(3px);
+  }
+
+  /* === 响应式 === */
+  @media (max-width: 768px) {
+    .content {
+      padding: 1.5rem;
+    }
+
+    .date-corner {
+      top: 1.25rem;
+      right: 1.25rem;
+    }
+
+    .date-card {
+      padding: 1rem 0.875rem;
+      min-width: 70px;
+    }
+
+    .date-day {
+      font-size: 1.75rem;
+    }
+
+    .hero-header {
+      margin-bottom: 2.5rem;
+    }
+
+    .title-underline {
+      width: 50px;
+    }
+
+    .subtitle {
+      font-size: 0.8rem;
+    }
+
+    .quote-section {
+      margin-bottom: 2.5rem;
+    }
+
+    .quote-mark {
+      font-size: 3rem;
+    }
+
+    .quote-container {
+      gap: 0.25rem;
+    }
+
+    .refresh-btn {
+      padding: 0.75rem 1.75rem;
+    }
+
+    .nav-float {
+      bottom: 1.25rem;
+      right: 1.25rem;
+    }
+
+    .shape-1 {
+      width: 300px;
+      height: 300px;
+    }
+
+    .shape-2 {
+      width: 250px;
+      height: 250px;
+    }
+  }
+
+  /* === 减少动画 === */
+  @media (prefers-reduced-motion: reduce) {
+    .mesh-gradient,
+    .shape,
+    .date-corner,
+    .hero-header,
+    .quote-section,
+    .action-area,
+    .nav-float {
+      animation: none !important;
+      opacity: 1 !important;
+    }
+
+    .quote-text.animate-out,
+    .quote-text.animate-in {
+      animation: none !important;
+      opacity: 1 !important;
+      transform: none !important;
+      filter: none !important;
+    }
+
+    .refresh-btn:hover {
+      transform: none;
+    }
+
+    .refresh-btn:hover .btn-icon {
+      transform: none;
     }
   }
 </style>

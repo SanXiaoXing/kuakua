@@ -16,101 +16,435 @@ interface Props {
 
 const { entry } = Astro.props as Props;
 
-const content = await entry.render();
-const rawContent = content.remarkPluginFrontmatter as any;
-const lines = rawContent?.raw?.split('\n') || [];
-const sentences = lines
+const sentences = entry.body
+  .split('\n')
   .filter((line: string) => line.trim().startsWith('-'))
-  .map((line: string) => line.replace(/^-\s*/, '').trim());
+  .map((line: string) => line.replace(/^-\s*/, '').trim())
+  .filter((line: string) => line.length > 0);
 
 const dateStr = entry.id.replace('.md', '');
 const [year, month, day] = dateStr.split('-');
 const formattedDate = `${year}年${parseInt(month)}月${parseInt(day)}日`;
+
+const date = new Date(dateStr);
+const weekday = date.toLocaleDateString('zh-CN', { weekday: 'long' });
 ---
 
 <Layout title={formattedDate}>
-  <main class="main">
-    <header class="header">
-      <a href="/history" class="back-link">← 返回历史</a>
-      <h1 class="title">{formattedDate}</h1>
-    </header>
-    <div class="container">
-      <ul class="sentence-list">
+  <main class="canvas">
+    <div class="art-bg">
+      <div class="mesh-gradient"></div>
+      <div class="noise-overlay"></div>
+      <div class="floating-shapes">
+        <div class="shape shape-1"></div>
+        <div class="shape shape-2"></div>
+      </div>
+    </div>
+
+    <div class="content-wrapper">
+      <header class="hero-header">
+        <a href="/history" class="back-link">
+          <svg class="back-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M19 12H5M12 19l-7-7 7-7"/>
+          </svg>
+          <span class="back-text">返回历史</span>
+        </a>
+        
+        <div class="title-section">
+          <h1 class="main-title">
+            <span class="title-line">
+              <span class="title-text">{formattedDate}</span>
+            </span>
+          </h1>
+          <div class="title-underline"></div>
+          <p class="subtitle">{weekday}</p>
+        </div>
+      </header>
+
+      <div class="sentences-container">
         {sentences.map((sentence: string, index: number) => (
-          <li class="sentence-item" style={`animation-delay: ${index * 0.1}s`}>
-            <span class="bullet">✦</span>
-            <span class="text">{sentence}</span>
-          </li>
+          <article 
+            class="sentence-card"
+            style={`animation-delay: ${index * 0.08}s`}
+          >
+            <div class="sentence-content">
+              <div class="quote-mark open">"</div>
+              <p class="sentence-text">{sentence}</p>
+              <div class="quote-mark close">"</div>
+            </div>
+          </article>
         ))}
-      </ul>
+      </div>
     </div>
   </main>
 </Layout>
 
 <style>
-  .main {
-    min-height: 100vh;
-    padding: 40px 0;
+  :root {
+    --font-display: 'Noto Serif SC', 'Source Han Serif SC', 'Georgia', serif;
+    --font-ui: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    
+    --color-bg: #faf8f5;
+    --color-text: #1a1a1a;
+    --color-text-muted: #7a7a7a;
+    --color-accent: #c9a87c;
+    --color-accent-deep: #9a7b4f;
+    --color-card: rgba(255, 255, 255, 0.85);
+    
+    --ease-smooth: cubic-bezier(0.4, 0, 0.2, 1);
+    --ease-bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
   }
 
-  .header {
-    text-align: center;
-    margin-bottom: 60px;
-    padding: 0 20px;
+  .canvas {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    overflow-x: hidden;
+    background: var(--color-bg);
+  }
+
+  .art-bg {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+  }
+
+  .mesh-gradient {
+    position: absolute;
+    inset: 0;
+    background: 
+      radial-gradient(ellipse 60% 40% at 70% 30%, rgba(201, 168, 124, 0.12) 0%, transparent 50%),
+      radial-gradient(ellipse 50% 50% at 30% 70%, rgba(166, 139, 91, 0.1) 0%, transparent 50%);
+    animation: meshMove 25s ease-in-out infinite;
+  }
+
+  @keyframes meshMove {
+    0%, 100% { transform: scale(1) translate(0, 0); }
+    50% { transform: scale(1.05) translate(10px, -10px); }
+  }
+
+  .noise-overlay {
+    position: absolute;
+    inset: 0;
+    opacity: 0.025;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E");
+  }
+
+  .floating-shapes {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  .shape {
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(80px);
+    opacity: 0.35;
+  }
+
+  .shape-1 {
+    width: 500px;
+    height: 500px;
+    background: linear-gradient(135deg, #e8d5b7 0%, #d4b896 100%);
+    top: -15%;
+    right: -10%;
+    animation: float1 30s ease-in-out infinite;
+  }
+
+  .shape-2 {
+    width: 400px;
+    height: 400px;
+    background: linear-gradient(135deg, #c9a87c 0%, #b8956a 100%);
+    bottom: -10%;
+    left: -10%;
+    animation: float2 35s ease-in-out infinite;
+  }
+
+  @keyframes float1 {
+    0%, 100% { transform: translate(0, 0) scale(1); }
+    50% { transform: translate(-40px, 50px) scale(1.1); }
+  }
+
+  @keyframes float2 {
+    0%, 100% { transform: translate(0, 0) scale(1); }
+    50% { transform: translate(50px, -40px) scale(1.05); }
+  }
+
+  .content-wrapper {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 800px;
+    margin: 0 auto;
+    padding: 3rem 2rem 4rem;
+  }
+
+  .hero-header {
+    margin-bottom: 3rem;
+    opacity: 0;
+    animation: fadeDown 0.8s var(--ease-smooth) 0.1s forwards;
+  }
+
+  @keyframes fadeDown {
+    from {
+      opacity: 0;
+      transform: translateY(-30px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
   }
 
   .back-link {
-    display: inline-block;
-    font-size: 0.9rem;
-    color: var(--text-secondary);
-    margin-bottom: 20px;
-    transition: color 0.3s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.6rem 1rem;
+    font-family: var(--font-ui);
+    font-size: 0.85rem;
+    color: var(--color-text-muted);
+    background: var(--color-card);
+    backdrop-filter: blur(10px);
+    border-radius: 100px;
+    border: 1px solid rgba(0, 0, 0, 0.04);
+    transition: all 0.3s var(--ease-smooth);
+    letter-spacing: 0.05em;
+    margin-bottom: 2rem;
   }
 
   .back-link:hover {
-    color: var(--accent-color);
+    color: var(--color-text);
+    border-color: var(--color-accent);
+    transform: translateX(-4px);
   }
 
-  .title {
-    font-size: 2rem;
-    font-weight: 700;
+  .back-icon {
+    width: 14px;
+    height: 14px;
+    transition: transform 0.3s var(--ease-smooth);
   }
 
-  .sentence-list {
-    list-style: none;
+  .back-link:hover .back-icon {
+    transform: translateX(-3px);
   }
 
-  .sentence-item {
+  .back-text {
+    font-family: var(--font-display);
+  }
+
+  .title-section {
+    text-align: center;
+  }
+
+  .main-title {
+    margin: 0 0 1rem 0;
+    line-height: 1.2;
+  }
+
+  .title-line {
     display: flex;
-    align-items: flex-start;
-    gap: 16px;
-    padding: 24px;
-    margin-bottom: 16px;
-    background: var(--card-bg);
-    border-radius: 12px;
-    box-shadow: var(--shadow);
-    animation: fadeIn 0.6s ease forwards;
+    align-items: baseline;
+    justify-content: center;
+    gap: 0.5rem;
+  }
+
+  .title-text {
+    font-family: var(--font-display);
+    font-size: clamp(2rem, 6vw, 3.5rem);
+    font-weight: 700;
+    color: var(--color-accent-deep);
+    letter-spacing: 0.05em;
+    position: relative;
+  }
+
+  .title-text::after {
+    content: '';
+    position: absolute;
+    bottom: 0.1em;
+    left: 0;
+    right: 0;
+    height: 0.15em;
+    background: linear-gradient(90deg, var(--color-accent) 0%, var(--color-accent-deep) 100%);
+    border-radius: 2px;
+    opacity: 0.6;
+  }
+
+  .title-underline {
+    width: 60px;
+    height: 3px;
+    background: linear-gradient(90deg, transparent 0%, var(--color-accent) 50%, transparent 100%);
+    margin: 0 auto 1.25rem;
+    border-radius: 2px;
+  }
+
+  .subtitle {
+    font-family: var(--font-ui);
+    font-size: 0.9rem;
+    color: var(--color-text-muted);
+    letter-spacing: 0.15em;
+    margin: 0;
+  }
+
+  .sentences-container {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+    opacity: 0;
+    animation: fadeUp 0.8s var(--ease-smooth) 0.3s forwards;
+  }
+
+  @keyframes fadeUp {
+    from {
+      opacity: 0;
+      transform: translateY(30px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  .sentence-card {
+    padding: 2rem;
+    background: rgba(255, 255, 255, 0.75);
+    backdrop-filter: blur(12px);
+    border-radius: 16px;
+    border: 1px solid rgba(201, 168, 124, 0.15);
+    box-shadow: 
+      0 4px 20px rgba(0, 0, 0, 0.04),
+      0 0 0 1px rgba(255, 255, 255, 0.5) inset;
+    transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+    animation: fadeSlideIn 0.6s cubic-bezier(0.4, 0, 0.2, 1) forwards;
     opacity: 0;
   }
 
-  .bullet {
-    color: var(--accent-color);
-    font-size: 1.2rem;
+  @keyframes fadeSlideIn {
+    from {
+      opacity: 0;
+      transform: translateY(20px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  .sentence-card:hover {
+    transform: translateY(-4px);
+    box-shadow: 
+      0 12px 32px rgba(0, 0, 0, 0.08),
+      0 0 0 1px rgba(255, 255, 255, 0.6) inset;
+    border-color: rgba(201, 168, 124, 0.3);
+    background: rgba(255, 255, 255, 0.85);
+  }
+
+  .sentence-content {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+  }
+
+  .quote-mark {
+    font-family: 'Georgia', 'Times New Roman', serif;
+    font-size: 2.5rem;
+    line-height: 1;
+    color: var(--color-accent);
+    opacity: 0.4;
+    user-select: none;
     flex-shrink: 0;
   }
 
-  .text {
-    font-size: 1.1rem;
-    line-height: 1.8;
+  .quote-mark.open {
+    margin-top: -0.25rem;
   }
 
-  @media (max-width: 600px) {
-    .sentence-item {
-      padding: 16px;
+  .quote-mark.close {
+    align-self: flex-end;
+    margin-bottom: 0.25rem;
+  }
+
+  .sentence-text {
+    font-family: var(--font-display);
+    font-size: 1.15rem;
+    font-weight: 500;
+    line-height: 1.8;
+    color: var(--color-text);
+    letter-spacing: 0.02em;
+    margin: 0;
+    padding: 0.5rem 0;
+    flex: 1;
+  }
+
+  @media (max-width: 768px) {
+    .content-wrapper {
+      padding: 2rem 1.5rem 3rem;
     }
 
-    .text {
-      font-size: 1rem;
+    .hero-header {
+      margin-bottom: 2rem;
+    }
+
+    .back-link {
+      padding: 0.5rem 0.9rem;
+      font-size: 0.8rem;
+    }
+
+    .title-underline {
+      width: 50px;
+    }
+
+    .subtitle {
+      font-size: 0.8rem;
+    }
+
+    .sentence-card {
+      padding: 1.5rem;
+    }
+
+    .quote-mark {
+      font-size: 2rem;
+    }
+
+    .sentence-text {
+      font-size: 1.05rem;
+    }
+
+    .shape-1 {
+      width: 300px;
+      height: 300px;
+    }
+
+    .shape-2 {
+      width: 250px;
+      height: 250px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .mesh-gradient,
+    .shape,
+    .hero-header,
+    .sentences-container,
+    .sentence-card {
+      animation: none !important;
+      opacity: 1 !important;
+    }
+
+    .back-link:hover {
+      transform: none;
+    }
+
+    .back-link:hover .back-icon {
+      transform: none;
+    }
+
+    .sentence-card:hover {
+      transform: none;
     }
   }
 </style>
